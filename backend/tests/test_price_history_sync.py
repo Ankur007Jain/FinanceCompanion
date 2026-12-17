@@ -15,7 +15,8 @@ be tested without hitting yfinance, same spirit as this repo's existing tests (f
 realistic fixtures into logic, don't hit the network) but adapted since this module's
 core logic is inherently coupled to network calls in a way _extract_cashflow's is not.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import pytest
@@ -54,6 +55,12 @@ class TestRowsFromHistory:
 
 
 class TestSyncAndGetBars:
+    @pytest.fixture(autouse=True)
+    def _exchange_date_follows_date_today(self, monkeypatch):
+        """Keep these tests independent of the wall clock: by default the exchange date is
+        the (possibly frozen) date.today(). The UTC-rollover tests below override it."""
+        monkeypatch.setattr(phs, "_us_market_today", lambda: phs.date.today())
+
     def _seed(self, db_session, symbol: str, d: date, close: float = 100.0):
         db_session.merge(PriceHistory(symbol=symbol, date=d, open=close, high=close, low=close,
                                        close=close, volume=1, stock_split=0.0))
@@ -130,6 +137,51 @@ class TestSyncAndGetBars:
         monkeypatch.setattr(phs, "_incremental", lambda *a, **k: pytest.fail("already synced today — must be a cache hit"))
 
         phs.sync_and_get_bars("XLK", db_session)
+
+
+class TestUtcRolloverWindow:
+    """Regression: nightly runs at ~00:12-00:56 UTC logged "start date cannot be after end
+    date" for ^GSPC, SPY and the sector ETFs. UTC date had rolled to the next day while New
+    York was still on the previous one, so since=latest+1 landed after yfinance's end (now)."""
+
+    def _seed(self, db_session, symbol, d):
+        db_session.merge(PriceHistory(symbol=symbol, date=d, open=1.0, high=1.0, low=1.0,
+                                       close=1.0, volume=1, stock_split=0.0))
+        db_session.commit()
+
+    def test_skips_incremental_when_next_bar_is_after_exchange_today(self, db_session, monkeypatch):
+        monkeypatch.setattr(phs, "date", _FixedDate)
+        _FixedDate._today = date(2026, 12, 17)                    # UTC date, 00:12 UTC Thursday
+        monkeypatch.setattr(phs, "_us_market_today", lambda: date(2026, 12, 16))  # NY still Wednesday
+        self._seed(db_session, "^RLLVR", date(2026, 12, 16))        # Wednesday's close is already cached
+        monkeypatch.setattr(phs, "_incremental", lambda *a, **k: pytest.fail("inverted start/end window"))
+        monkeypatch.setattr(phs, "_backfill", lambda *a, **k: pytest.fail("no refetch needed"))
+
+        bars = phs.sync_and_get_bars("^RLLVR", db_session)
+
+        assert [b["date"] for b in bars] == ["2026-12-16"]  # cached bars still returned
+
+    def test_fetches_incremental_once_exchange_date_catches_up(self, db_session, monkeypatch):
+        monkeypatch.setattr(phs, "date", _FixedDate)
+        _FixedDate._today = date(2026, 12, 17)
+        monkeypatch.setattr(phs, "_us_market_today", lambda: date(2026, 12, 17))
+        self._seed(db_session, "SPY", date(2026, 12, 16))
+        calls = []
+        monkeypatch.setattr(phs, "_incremental", lambda db, symbol, since: calls.append(since) or False)
+
+        phs.sync_and_get_bars("SPY", db_session)
+
+        assert calls == [date(2026, 12, 17)]
+
+    def test_us_market_today_uses_new_york_calendar(self, monkeypatch):
+        class _FixedDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                # 2026-12-17 00:30 UTC == 2026-12-16 19:30 EST
+                return datetime(2026, 12, 17, 0, 30, tzinfo=ZoneInfo("UTC")).astimezone(tz)
+
+        monkeypatch.setattr(phs, "datetime", _FixedDatetime)
+        assert phs._us_market_today() == date(2026, 12, 16)
 
 
 class TestWriteRowsConcurrency:

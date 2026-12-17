@@ -7,7 +7,8 @@ like "^GSPC" or a sector ETF, redundantly once per ticker that references them).
 symbol is a ticker, an index ("^GSPC"), or a sector ETF — same table, same sync logic.
 """
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import yfinance as yf
@@ -20,6 +21,17 @@ from models import PriceHistory
 logger = logging.getLogger(__name__)
 
 _BACKFILL_YEARS = 5  # matches nightly_fetch.py's existing period="5y" — covers both 1y technicals and 5y change
+
+
+def _us_market_today() -> date:
+    """Today's date on the US exchanges' calendar (America/New_York).
+
+    The nightly jobs run on UTC clocks, and between 00:00 UTC and ~04-05:00 UTC the UTC
+    date is already tomorrow while New York is still on the previous day. yfinance
+    resolves a missing `end` to "now" in the exchange timezone, so asking for
+    start=<UTC today> in that window makes start > end and yfinance logs
+    "start date cannot be after end date" / "possibly delisted; no price data found"."""
+    return datetime.now(ZoneInfo("America/New_York")).date()
 
 
 def _rows_from_history(symbol: str, hist: pd.DataFrame) -> list[dict]:
@@ -98,6 +110,11 @@ def sync_and_get_bars(symbol: str, db: Session) -> list[dict]:
             # day<=3") so a second ticker sharing this symbol later the same day is still a
             # pure cache hit below, not a repeated full backfill.
             _backfill(db, symbol, overwrite=True)
+        elif latest + timedelta(days=1) > _us_market_today():
+            # The next bar we'd ask for is dated after "today" on the exchange calendar
+            # (UTC has rolled over, New York hasn't). Nothing can exist yet; skip the
+            # call rather than send yfinance an inverted start/end window.
+            logger.debug(f"[{symbol}] Next bar is after the exchange's current date — skipping incremental fetch.")
         else:
             split_detected = _incremental(db, symbol, since=latest + timedelta(days=1))
             if split_detected:
