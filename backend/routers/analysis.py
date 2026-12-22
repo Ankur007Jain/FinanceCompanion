@@ -10,6 +10,7 @@ from database import get_db
 from models import StockAnalysis, TickerControl, TickerHorizon, WatchlistItem, MarketDataCache, StockReport
 from routers.auth import get_current_user
 from schemas import DigestItem, StockAnalysisOut, ImportantFlag, ReportDayOut, StockReportOut
+from services.market_summary import build_market_summary
 from services.stock_memory import update_memory_from_report
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
@@ -144,6 +145,16 @@ def get_digest(id_token: str, db: Session = Depends(get_db)):
             close_5d=close_5d,
             analysis_disabled=item.ticker in disabled_tickers,
         ))
+    return result
+
+
+@router.get("/market-summary")
+def get_market_summary(id_token: str, summary_date: date | None = None, db: Session = Depends(get_db)):
+    """The market picture for one night, computed from the stored analyses."""
+    get_current_user(id_token, db)
+    result = build_market_summary(db, summary_date)
+    if result is None:
+        raise HTTPException(status_code=404, detail="No analyses stored for that day.")
     return result
 
 

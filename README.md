@@ -125,6 +125,7 @@ DATABASE_URL=sqlite:///./app.db   # Use postgresql://... for Railway
 FRONTEND_URL=http://localhost:3000
 JOB_SECRET=              # Random string to protect /jobs/nightly
 ADMIN_SECRET=            # Random string for admin endpoints
+THINKALONG_API_KEY=      # 32+ character key for the read-only thinkalong API; unset = it refuses everything
 ```
 
 **Frontend (`.env.local`):**
