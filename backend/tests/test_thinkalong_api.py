@@ -190,6 +190,16 @@ def test_ask_returns_answer_usage_and_cost(client, db_session):
     assert tool_names == ["web_search", "get_stock_analysis"]
 
 
+def test_ask_cut_off_at_max_tokens_is_not_complete(client):
+    from unittest.mock import patch
+    cut = _Resp([_block(type="text", text="It is a BU")], "max_tokens", _Usage(10, 8192))
+    fake = _fake_client([cut])
+    with patch("services.ask_once.anthropic.AsyncAnthropic", return_value=fake):
+        d = client.post("/thinkalong/ask", headers=AUTH, json={"question": "What moved?"}).json()
+    assert d["answer"] == "It is a BU" and d["complete"] is False
+    assert fake.messages.create.call_args.kwargs["max_tokens"] == 8192
+
+
 def test_ask_rate_limit(client, monkeypatch):
     from unittest.mock import patch
     monkeypatch.setattr(ta, "_ASK_PER_MINUTE", 1)

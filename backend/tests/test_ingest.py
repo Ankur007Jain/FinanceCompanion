@@ -92,6 +92,20 @@ class TestIngestCreate:
         assert r.status_code == 200
         assert r.json() == {"status": "created", "ticker": "GOOGL"}
 
+    @pytest.mark.parametrize("ticker,model,day,expected", [
+        ("GCA", "gemini-3.8-flash", date(2026, 12, 31), 1000 / 1e6 * 0.75 + 500 / 1e6 * 3.75),
+        ("GCB", "gemini-3.8-flash", date(2027, 1, 1), 1000 / 1e6 * 1.50 + 500 / 1e6 * 7.50),
+        ("GCC", "gemini-2.5-flash", date(2027, 1, 1), 1000 / 1e6 * 0.30 + 500 / 1e6 * 2.50),
+        ("GCD", "gemini-9-unknown", date(2027, 1, 1), None),
+    ])
+    def test_gemini_cost_uses_the_model_that_answered(self, client: TestClient, db_session, ticker, model, day, expected):
+        from models import StockAnalysis
+        payload = {**_BASE, "ticker": ticker, "analysis_date": str(day),
+                   "gemini_model": model, "gemini_tokens_input": 1000, "gemini_tokens_output": 500}
+        assert client.post("/jobs/ingest-analysis", params={"x_job_secret": GOOD_SECRET}, json=payload).status_code == 200
+        row = db_session.query(StockAnalysis).filter_by(ticker=ticker).one()
+        assert row.cost_usd == (None if expected is None else pytest.approx(expected))
+
     def test_fundamentals_are_persisted(self, client: TestClient):
         from fastapi.testclient import TestClient
         from routers.auth import get_current_user

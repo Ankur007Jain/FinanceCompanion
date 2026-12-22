@@ -125,7 +125,7 @@ def build_payload(ticker: str, today: str, summary: dict, conv: dict, va: dict, 
         payload["data_conflicts"] = summary["data_conflicts"]
     if summary.get("earnings_date"):
         payload["earnings_date"] = summary["earnings_date"]
-    for k in ("gemini_tokens_input", "gemini_tokens_output"):
+    for k in ("gemini_tokens_input", "gemini_tokens_output", "gemini_model"):
         if (vb or {}).get(k) is not None:
             payload[k] = vb[k]
     return payload

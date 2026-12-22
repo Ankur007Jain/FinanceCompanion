@@ -122,10 +122,12 @@ for attempt in range(3):
         raw = re.sub(r"^```json\s*", "", raw)
         raw = re.sub(r"\s*```$", "", raw)
         verdict_b = json.loads(raw)
+        verdict_b["gemini_model"] = model_name
         usage = getattr(resp, "usage_metadata", None)
         if usage:
             verdict_b["gemini_tokens_input"] = usage.prompt_token_count
-            verdict_b["gemini_tokens_output"] = usage.candidates_token_count
+            # Thinking is billed as output but isn't in candidates_token_count.
+            verdict_b["gemini_tokens_output"] = (usage.candidates_token_count or 0) + (getattr(usage, "thoughts_token_count", 0) or 0)
         print(f"[{ticker}] Verdict B (Gemini {model_name}): {verdict_b.get('verdict')}")
         break
     except Exception as e:

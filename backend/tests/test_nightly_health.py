@@ -92,7 +92,8 @@ def test_gemini_call_uses_the_api_version_that_allows_thinking_config(monkeypatc
 
         def _generate(self, **kw):
             seen["call"] = kw
-            return SimpleNamespace(text=json.dumps(answer), usage_metadata=None)
+            usage = SimpleNamespace(prompt_token_count=700, candidates_token_count=300, thoughts_token_count=200)
+            return SimpleNamespace(text=json.dumps(answer), usage_metadata=usage)
 
     genai = ModuleType("google.genai")
     types = ModuleType("google.genai.types")
@@ -107,7 +108,9 @@ def test_gemini_call_uses_the_api_version_that_allows_thinking_config(monkeypatc
     summary.write_text(json.dumps({"price": 10.0, "news": []}))
     try:
         runpy.run_path(str(REPO / "scripts" / "nightly_verdict_b.py"), run_name="__main__")
-        assert json.loads(out.read_text()) == answer
+        # Thinking tokens are billed as output, so they're counted in.
+        assert json.loads(out.read_text()) == {**answer, "gemini_model": "gemini-3.8-flash",
+                                               "gemini_tokens_input": 700, "gemini_tokens_output": 500}
     finally:
         summary.unlink(missing_ok=True); out.unlink(missing_ok=True)
     assert seen["client"]["http_options"] == {"api_version": "v1beta"}
@@ -143,7 +146,7 @@ def test_gemini_falls_back_to_previous_model_on_last_attempt(monkeypatch):
     summary.write_text(json.dumps({"price": 10.0, "news": []}))
     try:
         runpy.run_path(str(REPO / "scripts" / "nightly_verdict_b.py"), run_name="__main__")
-        assert json.loads(out.read_text()) == {"verdict": "HOLD"}
+        assert json.loads(out.read_text()) == {"verdict": "HOLD", "gemini_model": "gemini-2.5-flash"}
     finally:
         summary.unlink(missing_ok=True); out.unlink(missing_ok=True)
     assert [c[0] for c in calls] == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-2.5-flash"]
