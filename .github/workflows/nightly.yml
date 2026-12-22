@@ -118,6 +118,9 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           JOB_SECRET: ${{ secrets.JOB_SECRET }}
+          # One date for the whole run, fixed when it starts: a run that crosses UTC midnight
+          # stamped batches with two different dates when each script used its own today (#177).
+          RUN_DATE: ${{ needs.split.outputs.run_date }}
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
         with:
           mode: agent

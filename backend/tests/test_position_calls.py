@@ -270,6 +270,17 @@ class TestNightlyWiring:
         tools = re.search(r'allowed_tools: "([^"]+)"', self.workflow).group(1).split(",")
         assert "WebSearch" in tools
 
+    def test_every_batch_gets_the_runs_single_date(self):
+        assert "RUN_DATE: ${{ needs.split.outputs.run_date }}" in self.workflow
+
+    def test_call_date_is_the_runs_date(self, monkeypatch):
+        from unittest.mock import patch
+        monkeypatch.setenv("BACKEND_URL", "http://x"); monkeypatch.setenv("JOB_SECRET", "s")
+        monkeypatch.setenv("RUN_DATE", "2026-12-15")
+        with patch.object(npos, "check", return_value=0) as check:
+            npos.main(["check", "zzrd"])
+        assert check.call_args.args[:3] == ("ZZRD", "/tmp", date(2026, 12, 15))
+
     def test_position_step_runs_after_the_verdict_is_saved(self):
         order = [self.workflow.index(s) for s in (
             "scripts/nightly_ingest_analysis.py TICKER",
