@@ -2,7 +2,7 @@ from datetime import datetime, date
 from uuid import uuid4
 from sqlalchemy import (
     Column, String, Boolean, Integer, BigInteger, Float, Text,
-    DateTime, Date, ForeignKey,
+    DateTime, Date, ForeignKey, UniqueConstraint,
 )
 from database import Base
 
@@ -427,3 +427,32 @@ class UserLearning(Base):
         # not extracted from a chat turn — the prompt builder reads this same signal
         # to tag it as the user's own unverified claim rather than an AI-saved fact.
         return "chat" if self.source_conversation_id else "user"
+
+
+class PositionCall(Base):
+    """Nightly "if you own it" call for a stock that is RISING (Let it run / Book some profit)
+    or in a PULLBACK (Accumulate / Wait) — global per ticker per night, like StockAnalysis.
+    `asked` is False when the night's call carried forward the last AI answer unchanged
+    (nothing material moved), so scoring counts each AI decision once."""
+    __tablename__ = "position_calls"
+    __table_args__ = (UniqueConstraint("ticker", "call_date"),)
+    id = Column(String, primary_key=True, default=_uid)
+    ticker = Column(String, nullable=False, index=True)
+    call_date = Column(Date, nullable=False, index=True)
+    situation = Column(String, nullable=False)
+    price = Column(Float, nullable=False)
+    change_21d_pct = Column(Float)
+    change_63d_pct = Column(Float)
+    off_high_63d_pct = Column(Float)
+    analyst_upside_pct = Column(Float)
+    track_cases = Column(Integer)
+    track_hits = Column(Integer)
+    asked = Column(Boolean, nullable=False)
+    asked_date = Column(Date, nullable=False)
+    asked_price = Column(Float, nullable=False)
+    category_a = Column(String, nullable=False)
+    one_liner_a = Column(Text, nullable=False)
+    findings_a = Column(Text)
+    category_b = Column(String)
+    one_liner_b = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
