@@ -97,13 +97,24 @@ Reply with exactly this JSON object and nothing else:
 client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
 verdict_b = None
 
+# Primary model first, then (on the last attempt only) the previous model, so a rejected model ID or
+# thinking setting can't take every Gemini verdict to null again (cf. the 2026-11-06 outage).
+# gemini-3.8-flash per ai.google.dev/gemini-api/docs/models: newest Flash, thinking is always on and its
+# lowest documented level is "low" (no "minimal"/off), unlike gemini-2.5-flash's thinking_budget=0.
+# Override with GEMINI_MODEL / GEMINI_THINKING_LEVEL without a code change.
+PRIMARY_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
+PRIMARY_THINKING = types.ThinkingConfig(thinking_level=os.environ.get("GEMINI_THINKING_LEVEL", "low"))
+FALLBACK_MODEL = "gemini-2.5-flash"
+FALLBACK_THINKING = types.ThinkingConfig(thinking_budget=0)
+
 for attempt in range(3):
+    model_name, thinking = (FALLBACK_MODEL, FALLBACK_THINKING) if attempt == 2 else (PRIMARY_MODEL, PRIMARY_THINKING)
     try:
         resp = client.models.generate_content(
-            model="gemini-2.5-flash",
+            model=model_name,
             contents=prompt,
             config=types.GenerateContentConfig(
-                thinking_config=types.ThinkingConfig(thinking_budget=0),
+                thinking_config=thinking,
                 response_mime_type="application/json",  # no code fences or half-formed JSON to retry
             ),
         )
@@ -115,10 +126,10 @@ for attempt in range(3):
         if usage:
             verdict_b["gemini_tokens_input"] = usage.prompt_token_count
             verdict_b["gemini_tokens_output"] = usage.candidates_token_count
-        print(f"[{ticker}] Verdict B (Gemini): {verdict_b.get('verdict')}")
+        print(f"[{ticker}] Verdict B (Gemini {model_name}): {verdict_b.get('verdict')}")
         break
     except Exception as e:
-        print(f"[{ticker}] Gemini attempt {attempt + 1}/3 failed: {e}")
+        print(f"[{ticker}] Gemini ({model_name}) attempt {attempt + 1}/3 failed: {e}")
         if attempt < 2:
             time.sleep(30)
 

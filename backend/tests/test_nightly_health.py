@@ -111,8 +111,43 @@ def test_gemini_call_uses_the_api_version_that_allows_thinking_config(monkeypatc
     finally:
         summary.unlink(missing_ok=True); out.unlink(missing_ok=True)
     assert seen["client"]["http_options"] == {"api_version": "v1beta"}
-    assert seen["call"]["config"]["thinking_config"] == {"thinking_budget": 0}
+    assert seen["call"]["model"] == "gemini-3.8-flash"
+    assert seen["call"]["config"]["thinking_config"] == {"thinking_level": "low"}
     assert seen["call"]["config"]["response_mime_type"] == "application/json"
+
+
+def test_gemini_falls_back_to_previous_model_on_last_attempt(monkeypatch):
+    calls = []
+
+    class Client:
+        def __init__(self, **kw):
+            self.models = SimpleNamespace(generate_content=self._generate)
+
+        def _generate(self, **kw):
+            calls.append((kw["model"], kw["config"]["thinking_config"]))
+            if kw["model"] != "gemini-2.5-flash":
+                raise RuntimeError("model rejected")
+            return SimpleNamespace(text=json.dumps({"verdict": "HOLD"}), usage_metadata=None)
+
+    genai = ModuleType("google.genai")
+    types = ModuleType("google.genai.types")
+    types.HttpOptions = types.GenerateContentConfig = types.ThinkingConfig = lambda **kw: kw
+    genai.Client, genai.types = Client, types
+    monkeypatch.setitem(sys.modules, "google.genai", genai)
+    monkeypatch.setitem(sys.modules, "google.genai.types", types)
+    monkeypatch.setattr(google, "genai", genai, raising=False)
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(sys, "argv", ["nightly_verdict_b.py", "ZZGEM2"])
+    summary, out = Path("/tmp/summary_ZZGEM2.json"), Path("/tmp/verdict_b_ZZGEM2.json")
+    summary.write_text(json.dumps({"price": 10.0, "news": []}))
+    try:
+        runpy.run_path(str(REPO / "scripts" / "nightly_verdict_b.py"), run_name="__main__")
+        assert json.loads(out.read_text()) == {"verdict": "HOLD"}
+    finally:
+        summary.unlink(missing_ok=True); out.unlink(missing_ok=True)
+    assert [c[0] for c in calls] == ["gemini-3.8-flash", "gemini-3.8-flash", "gemini-2.5-flash"]
+    assert calls[2][1] == {"thinking_budget": 0}
 
 
 class TestNightlyWiring:
