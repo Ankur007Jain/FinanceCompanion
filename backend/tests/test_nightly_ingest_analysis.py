@@ -38,7 +38,8 @@ VA = {
     "scenario_base": "Flat.", "scenario_base_pct": 3.0, "scenario_base_prob": 50,
     "scenario_bear": "Down.", "scenario_bear_pct": -10.0, "scenario_bear_prob": 20, "dont_panic_note": "",
 }
-VB = {"verdict": "BUY", "conviction_score": 65, "gemini_tokens_input": 1800, "gemini_tokens_output": 400}
+VB = {"verdict": "BUY", "conviction_score": 65, "gemini_tokens_input": 1800, "gemini_tokens_output": 400,
+      "gemini_model": "gemini-3.8-flash"}
 
 
 class TestJudge:
@@ -75,7 +76,7 @@ class TestBuildPayload:
         assert p["price_change_pct"] == -1.25 and p["current_price"] == 120.5
         assert p["conviction_score_raw"] == 72 and p["signal_convergence_score"] == 7
         assert json.loads(p["convergence_details"]) == CONV["convergence_details"]
-        assert (p["gemini_tokens_input"], p["gemini_tokens_output"]) == (1800, 400)
+        assert (p["gemini_tokens_input"], p["gemini_tokens_output"], p["gemini_model"]) == (1800, 400, "gemini-3.8-flash")
         assert (p["verdict"], p["verdict_a"], p["verdict_b"], p["verdict_agreement"]) == ("BUY", "BUY", "BUY", True)
 
     def test_matches_the_backend_contract_exactly(self):

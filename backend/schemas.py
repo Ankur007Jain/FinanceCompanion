@@ -373,6 +373,7 @@ class IngestAnalysisRequest(BaseModel):
     # counts (routers/jobs.py) rather than trusting the agent to also do that arithmetic.
     gemini_tokens_input: Optional[int] = None
     gemini_tokens_output: Optional[int] = None
+    gemini_model: Optional[str] = None
 
 
 class IngestHorizonRequest(BaseModel):

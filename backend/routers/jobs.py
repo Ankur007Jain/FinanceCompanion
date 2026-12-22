@@ -15,10 +15,20 @@ from services.price_history_sync import sync_and_get_bars
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
-# Gemini 2.5 Flash, thinking disabled (thinking_budget=0) — verify against
-# https://ai.google.dev/gemini-api/docs/pricing before relying on this for real budgeting.
-_GEMINI_FLASH_PRICE_IN = 0.30   # per 1M input tokens
-_GEMINI_FLASH_PRICE_OUT = 2.50  # per 1M output tokens
+# Per 1M tokens (in, out), newest price first, from aistudio.google.com/docs/pricing (2026-12-21).
+# Output includes thinking tokens. 3.8 Flash's launch price ends 2026-12-31.
+_GEMINI_PRICING = {
+    "gemini-3.8-flash": [(date(2027, 1, 1), 1.50, 7.50), (date.min, 0.75, 3.75)],
+    "gemini-2.5-flash": [(date.min, 0.30, 2.50)],
+}
+
+
+def _gemini_cost(model: str | None, tokens_in: int | None, tokens_out: int | None, on: date) -> float | None:
+    prices = _GEMINI_PRICING.get(model or "gemini-3.8-flash")
+    if prices is None or tokens_in is None or tokens_out is None:
+        return None
+    _, price_in, price_out = next(p for p in prices if on >= p[0])
+    return tokens_in / 1_000_000 * price_in + tokens_out / 1_000_000 * price_out
 
 
 @router.post("/price-series")
@@ -196,10 +206,7 @@ def ingest_analysis(body: IngestAnalysisRequest, background_tasks: BackgroundTas
         # usage object — Claude's steps run as the orchestrating agent's own reasoning.
         "tokens_input": body.gemini_tokens_input,
         "tokens_output": body.gemini_tokens_output,
-        "cost_usd": (
-            (body.gemini_tokens_input / 1_000_000) * _GEMINI_FLASH_PRICE_IN
-            + (body.gemini_tokens_output / 1_000_000) * _GEMINI_FLASH_PRICE_OUT
-        ) if body.gemini_tokens_input is not None and body.gemini_tokens_output is not None else None,
+        "cost_usd": _gemini_cost(body.gemini_model, body.gemini_tokens_input, body.gemini_tokens_output, body.analysis_date),
     }
 
     # Synthesize events_json from earnings_date when the agent sends it but not events_json

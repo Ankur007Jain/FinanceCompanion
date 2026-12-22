@@ -60,11 +60,12 @@ async def ask_once(db: Session, question: str, ticker: str | None) -> dict:
     messages: list[dict] = [{"role": "user", "content": question}]
     usage = {"input_tokens": 0, "output_tokens": 0, "cache_read_tokens": 0, "cache_write_tokens": 0, "web_searches": 0}
     answer = ""
+    truncated = False
 
     for _ in range(MAX_ROUNDS):
         resp = await client.messages.create(
             model=_SONNET,
-            max_tokens=2048,
+            max_tokens=8192,
             system=system,
             messages=messages,
             tools=[_WEB_SEARCH_TOOL, _GET_STOCK_ANALYSIS_TOOL],
@@ -95,6 +96,7 @@ async def ask_once(db: Session, question: str, ticker: str | None) -> dict:
             messages.append({"role": "assistant", "content": resp.content})
             continue
         answer = text
+        truncated = resp.stop_reason == "max_tokens"
         break
 
     return {
@@ -103,5 +105,5 @@ async def ask_once(db: Session, question: str, ticker: str | None) -> dict:
         "model": _SONNET,
         "usage": usage,
         "cost_usd": price_usage(usage),
-        "complete": bool(answer),
+        "complete": bool(answer) and not truncated,
     }

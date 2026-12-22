@@ -121,7 +121,7 @@ jobs:
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
         with:
           mode: agent
-          model: claude-sonnet-5
+          model: claude-sonnet-5-6
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_tools: "Bash,Edit,Read,Write,Glob,Grep,LS"
           direct_prompt: |
@@ -213,7 +213,7 @@ jobs:
             fresh every night (unlike Step 1e's weekly snapshot) since this has zero external API
             cost. Read as fixed, read-only context — do not recompute.
 
-            ## Step 3a — Your verdict: Claude Sonnet 4.6 (Verdict A)
+            ## Step 3a — Your verdict: Claude Sonnet 5.6 (Verdict A)
 
             **Signal convergence (from /tmp/convergence_TICKER.json, Step 2 — fixed, read-only):**
             Read signal_convergence_score and convergence_details from that file and factor them

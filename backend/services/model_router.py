@@ -3,7 +3,7 @@
 # the cost argument for staying on 5 disappears (quality/recency argument still holds).
 # Re-check https://docs.anthropic.com/en/docs/about-claude/pricing before/after that
 # date in case pricing changed again — don't trust this comment as of-then-truth.
-_SONNET = "claude-sonnet-5"
+_SONNET = "claude-sonnet-5-6"
 
 # Genuinely complex, multi-factor decisions — not just "give a long answer" (that's
 # _estimate_max_tokens's job below) but "reason through several constraints before
@@ -21,7 +21,7 @@ _COMPLEX_DECISION_KEYWORDS = (
 # Opus 4.5/Haiku 4.5) in favor of adaptive thinking: "type": "adaptive" plus a
 # top-level output_config.effort ("low"/"medium"/"high"/"xhigh"/"max") — the model
 # decides how much to think rather than us setting a token budget. Confirmed against
-# a real 400 from claude-sonnet-5 ("thinking.type.enabled is not supported for this
+# a real 400 from claude-sonnet-5-6 ("thinking.type.enabled is not supported for this
 # model") and the current API reference before fixing, not assumed from older docs.
 _THINKING_EFFORT = "high"
 # No manual budget to add on top of anymore, but max_tokens still needs enough

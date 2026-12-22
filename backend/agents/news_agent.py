@@ -11,7 +11,7 @@ import anthropic
 
 from services.news_feed import fetch_headlines
 
-_HAIKU = "claude-haiku-4-5-20251001"
+_HAIKU = "claude-haiku-5-5"
 
 
 def _finnhub_client() -> Optional[finnhub.Client]:
@@ -84,7 +84,7 @@ def _deduplicate(yf_lines: list[str], fh_lines: list[str]) -> str:
     return "\n".join(merged[:12])
 
 
-_EMPTY_USAGE = {"input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_write": 0, "model": "claude-haiku-4-5-20251001"}
+_EMPTY_USAGE = {"input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_write": 0, "model": "claude-haiku-5-5"}
 
 
 async def fetch_news(ticker: str, company_name: str = "", yf_data=None) -> tuple[str, dict]:
@@ -112,7 +112,7 @@ async def fetch_news(ticker: str, company_name: str = "", yf_data=None) -> tuple
         "Cover: what actually happened, whether it's good or bad for the stock, and any upcoming event to watch."
     )
     resp = await client.messages.create(
-        model=_HAIKU, max_tokens=300,
+        model=_HAIKU, thinking={"type": "disabled"}, max_tokens=300,
         messages=[{"role": "user", "content": prompt}],
     )
     usage = {

@@ -11,7 +11,7 @@ from routers.auth import get_current_user
 
 router = APIRouter(prefix="/translate", tags=["translate"])
 
-HAIKU = "claude-haiku-4-5-20251001"
+HAIKU = "claude-haiku-5-5"
 
 
 class TranslateRequest(BaseModel):
@@ -77,6 +77,7 @@ def translate_analysis(
     try:
         msg = client.messages.create(
             model=HAIKU,
+            thinking={"type": "disabled"},
             max_tokens=4096,
             messages=[{"role": "user", "content": prompt}],
         )

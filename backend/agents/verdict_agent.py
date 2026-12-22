@@ -14,7 +14,7 @@ from agents.analyst_agent import AnalystData
 
 # Sonnet 5 intro pricing runs through Aug 31, 2026 ($2/$10 per MTok in/out vs 4.6's
 # $3/$15) — cheaper and newer, same swap already made for live chat in model_router.py.
-_SONNET = "claude-sonnet-5"
+_SONNET = "claude-sonnet-5-6"
 
 _SYSTEM = """You are FinanceCompanion's advisor — and behind the scenes, an institutional investment committee.
 
@@ -121,6 +121,26 @@ class VerdictResult:
     scenario_base_prob: Optional[int] = None
     scenario_bear_prob: Optional[int] = None
     dont_panic_note: str = ""
+
+
+def _extract_json_text(resp) -> str:
+    """Pull the JSON object out of a Claude response.
+
+    Reads the first *text* block (a response may begin with thinking blocks), strips markdown
+    fences, and trims to the outermost {...}. Returns "" if there is no text block, which the
+    caller's json.loads turns into the normal WATCH fallback.
+    """
+    text = next((b.text for b in resp.content if getattr(b, "type", "") == "text"), "")
+    raw = text.strip()
+    if raw.startswith("```"):
+        raw = raw.split("```")[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+        raw = raw.strip()
+    start, end = raw.find("{"), raw.rfind("}")
+    if start != -1 and end > start:
+        raw = raw[start:end + 1]
+    return raw
 
 
 async def generate_verdict(
@@ -241,15 +261,15 @@ to give no advice than wrong advice. Output JSON only, matching this schema:
 """
 
     client = anthropic.AsyncAnthropic(api_key=api_key)
+    # No assistant prefill: Sonnet 5+ rejects it with a 400. JSON-only output is requested in the
+    # prompt and parsed defensively below. Sonnet 5.6 thinks adaptively by default and thinking
+    # shares max_tokens, so the cap leaves room for thinking plus the ~1.5K-token JSON.
     resp = await client.messages.create(
-        model=_SONNET, max_tokens=2500,
+        model=_SONNET, max_tokens=8192,
         system=[{"type": "text", "text": _SYSTEM, "cache_control": {"type": "ephemeral"}}],
-        messages=[
-            {"role": "user", "content": prompt},
-            {"role": "assistant", "content": "{"},   # prefill forces JSON output
-        ],
+        messages=[{"role": "user", "content": prompt}],
     )
-    raw = ("{" + resp.content[0].text).strip()
+    raw = _extract_json_text(resp)
     usage = {
         "input_tokens": resp.usage.input_tokens,
         "output_tokens": resp.usage.output_tokens,
@@ -257,13 +277,6 @@ to give no advice than wrong advice. Output JSON only, matching this schema:
         "cache_write": getattr(resp.usage, "cache_write_input_tokens", 0) or 0,
         "model": _SONNET,
     }
-
-    # Strip markdown code fences if present (shouldn't happen with prefill but be safe)
-    if raw.startswith("```"):
-        raw = raw.split("```")[1]
-        if raw.startswith("json"):
-            raw = raw[4:]
-    raw = raw.strip()
 
     try:
         data = json.loads(raw)

@@ -22,9 +22,9 @@ A single model can have systematic biases — it may consistently overweight cer
 
 | Role | Model | Provider | Why |
 |------|-------|----------|-----|
-| Agent A | `claude-sonnet-4-6` | Anthropic | Current production model, strong at structured reasoning |
-| Agent B | `gemini-2.5-flash` | Google AI | Verified working, 0.91s latency, comparable benchmark scores on Finance Agent tasks |
-| Judge | `claude-sonnet-4-6` | Anthropic | Sees both verdicts + reasoning, issues final verdict and flags splits |
+| Agent A | `claude-sonnet-5-6` | Anthropic | Current production model, strong at structured reasoning |
+| Agent B | `gemini-3.8-flash` | Google AI | Verified working, 0.91s latency, comparable benchmark scores on Finance Agent tasks |
+| Judge | `claude-sonnet-5-6` | Anthropic | Sees both verdicts + reasoning, issues final verdict and flags splits |
 
 > **Note:** `gemini-3.5-flash` is the target Agent B model (stronger peer to Sonnet 4.6) but was experiencing 503s due to post-launch demand at time of implementation. The model ID is a single variable — upgrade is a one-line change once the model stabilizes.
 
@@ -204,7 +204,7 @@ from google.genai import types
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 resp = client.models.generate_content(
-    model="models/gemini-2.5-flash",
+    model="models/gemini-3.8-flash",
     contents=prompt,
     config=types.GenerateContentConfig(
         temperature=0.3,

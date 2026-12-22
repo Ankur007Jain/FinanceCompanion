@@ -61,6 +61,18 @@ class TestSumUsages:
         assert tout == 200_000
         assert cost == pytest_approx_sum(500_000 / 1_000_000 * 2.0, 200_000 / 1_000_000 * 5.0)
 
+    def test_sonnet_5_6_priced_correctly(self):
+        _, _, _, _, cost = _sum_usages([
+            _usage("claude-sonnet-5-6", input_tokens=1_000_000, output_tokens=1_000_000),
+        ])
+        assert cost == 2.0 + 10.0
+
+    def test_haiku_5_5_priced_correctly(self):
+        _, _, _, _, cost = _sum_usages([
+            _usage("claude-haiku-5-5", input_tokens=1_000_000, output_tokens=1_000_000),
+        ])
+        assert cost == 0.10 + 0.50
+
     def test_empty_list_returns_zeros(self):
         assert _sum_usages([]) == (0, 0, 0, 0, 0.0)
 

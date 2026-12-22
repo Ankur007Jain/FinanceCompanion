@@ -358,7 +358,7 @@ def generate_report(ticker: str, id_token: str, background_tasks: BackgroundTask
 
     client = anthropic.Anthropic(api_key=api_key)
     resp = client.messages.create(
-        model="claude-sonnet-5",
+        model="claude-sonnet-5-6",
         # Sonnet 5 can spontaneously prepend an unprompted thinking block before the
         # actual report — no thinking param is set here, same behavior seen throughout
         # the chat pipeline. Confirmed live: content[0] is that ThinkingBlock (no
