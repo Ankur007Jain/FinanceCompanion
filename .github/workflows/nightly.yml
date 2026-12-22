@@ -123,7 +123,7 @@ jobs:
           mode: agent
           model: claude-sonnet-5
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_tools: "Bash,Edit,Read,Write,Glob,Grep,LS"
+          allowed_tools: "Bash,Edit,Read,Write,Glob,Grep,LS,WebSearch"
           direct_prompt: |
             You are FinanceCompanion's nightly stock analysis agent. Today is $(date +%Y-%m-%d).
 
@@ -387,6 +387,42 @@ jobs:
             If it prints "NOT SAVED" and exits non-zero, read the reason (usually a missing or invalid
             field in /tmp/verdict_a_TICKER.json, e.g. empty reasoning), fix that file, and re-run the
             script for that ticker. Add `--dry-run` to inspect the payload without posting.
+
+            ## Step 4b — Position call (only for stocks that are rising or pulled back)
+
+            Run per ticker:
+            ```bash
+            python3 scripts/nightly_position.py check TICKER
+            ```
+            Most tickers print "no position call" — you're done with those. Otherwise it writes
+            /tmp/position_need_TICKER.json. If its "ask" is false, skip straight to the save below
+            (yesterday's answer carries forward). If "ask" is true:
+
+            1. Research with WebSearch — at most 3 searches for this ticker. This is the ONLY step
+               where you use WebSearch. For RISING: what is still ahead (product launch, earnings,
+               deal, approval, investor day) and whether the run already reflects it. For PULLBACK:
+               why it fell — market or sector-wide, or company-specific news.
+            2. Answer the "question" in the need file. Write:
+            ```bash
+            cat > /tmp/position_a_TICKER.json << 'JSONEOF'
+            {"category": "one of the two choices in the question",
+             "one_liner": "one plain sentence, at most 220 characters, naming the specific evidence",
+             "findings": [{"text": "what you found, with its date", "source": "https://..."}]}
+            JSONEOF
+            ```
+               Every number in one_liner must come from the need file or a source you found.
+               List only findings you actually read; an empty list is fine.
+            3. Gemini's second opinion (sees your findings, not your answer):
+            ```bash
+            python3 scripts/nightly_position_b.py TICKER
+            ```
+
+            Then, for every ticker that has a need file:
+            ```bash
+            python3 scripts/nightly_position.py save TICKER
+            ```
+            If it prints "POSITION CALL NOT SAVED", fix /tmp/position_a_TICKER.json and re-run save.
+            A failure here must never stop the batch or affect the Step 4 verdict.
 
             ## Step 5 — Print summary
 

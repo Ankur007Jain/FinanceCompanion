@@ -457,3 +457,20 @@ class AdminNightlyCostOut(BaseModel):
     simple_fields_tokens_input: Optional[int] = None
     simple_fields_tokens_output: Optional[int] = None
     simple_fields_cost_usd: Optional[float] = None
+
+
+class IngestPositionCallRequest(BaseModel):
+    ticker: str
+    call_date: date
+    situation: str
+    price: float
+    change_21d_pct: Optional[float] = None
+    off_high_63d_pct: Optional[float] = None
+    track_cases: Optional[int] = None
+    track_hits: Optional[int] = None
+    carry: bool = False
+    category_a: Optional[str] = None
+    one_liner_a: Optional[str] = None
+    findings_a: Optional[str] = None
+    category_b: Optional[str] = None
+    one_liner_b: Optional[str] = None

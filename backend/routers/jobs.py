@@ -7,8 +7,8 @@ from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from database import get_db, SessionLocal
-from models import StockAnalysis, MarketDataCache
-from schemas import IngestAnalysisRequest, IngestSnapshotRequest, IngestCorrelationsRequest, IngestHorizonRequest
+from models import StockAnalysis, MarketDataCache, PositionCall
+from schemas import IngestAnalysisRequest, IngestSnapshotRequest, IngestCorrelationsRequest, IngestHorizonRequest, IngestPositionCallRequest
 from services.stock_memory import maybe_update_stock_memory
 from services.conviction import calibrate_conviction
 from services.price_history_sync import sync_and_get_bars
@@ -691,6 +691,88 @@ def set_user_tier(email: str, is_admin: bool = False, tier: str = "free", x_admi
     user.tier = tier
     db.commit()
     return {"email": email, "is_admin": user.is_admin, "tier": user.tier, "tokens_used": user.tokens_used}
+
+
+_POSITION_CATEGORIES = {"RISING": {"LET_IT_RUN", "BOOK_SOME"}, "PULLBACK": {"ACCUMULATE", "WAIT"}}
+
+
+def _position_row(r: PositionCall) -> dict:
+    return {
+        "ticker": r.ticker, "call_date": r.call_date.isoformat(), "situation": r.situation, "price": r.price,
+        "change_21d_pct": r.change_21d_pct, "off_high_63d_pct": r.off_high_63d_pct,
+        "track_cases": r.track_cases, "track_hits": r.track_hits, "asked": r.asked,
+        "asked_date": r.asked_date.isoformat(), "asked_price": r.asked_price,
+        "category_a": r.category_a, "one_liner_a": r.one_liner_a, "findings_a": json.loads(r.findings_a or "[]"),
+        "category_b": r.category_b, "one_liner_b": r.one_liner_b,
+    }
+
+
+@router.post("/ingest-position-call")
+def ingest_position_call(body: IngestPositionCallRequest, x_job_secret: str = "", db: Session = Depends(get_db)):
+    """Saves one night's position call. carry=True copies the last AI answer forward
+    (scripts/nightly_position.py decides when nothing changed enough to ask again)."""
+    if x_job_secret != os.getenv("JOB_SECRET", ""):
+        raise HTTPException(status_code=401, detail="Invalid job secret.")
+    allowed = _POSITION_CATEGORIES.get(body.situation)
+    if allowed is None:
+        raise HTTPException(status_code=422, detail=f"Unknown situation {body.situation!r}.")
+    ticker = body.ticker.upper()
+
+    if body.carry:
+        prev = db.query(PositionCall).filter(
+            PositionCall.ticker == ticker, PositionCall.situation == body.situation,
+            PositionCall.call_date <= body.call_date,
+        ).order_by(PositionCall.call_date.desc()).first()
+        if prev is None:
+            raise HTTPException(status_code=409, detail="Nothing to carry forward; ask the AI.")
+        if prev.call_date == body.call_date:  # a same-day retry run: tonight's call is already saved
+            return {"status": "unchanged", "ticker": ticker, "asked": prev.asked}
+        ai = {k: getattr(prev, k) for k in ("asked_date", "asked_price", "category_a", "one_liner_a",
+                                             "findings_a", "category_b", "one_liner_b")}
+    else:
+        if body.category_a not in allowed or not (body.one_liner_a or "").strip():
+            raise HTTPException(status_code=422, detail=f"category_a must be one of {sorted(allowed)} with a one_liner_a.")
+        if body.category_b is not None and body.category_b not in allowed:
+            raise HTTPException(status_code=422, detail=f"category_b must be one of {sorted(allowed)}.")
+        ai = {"asked_date": body.call_date, "asked_price": body.price, "category_a": body.category_a,
+              "one_liner_a": body.one_liner_a.strip(), "findings_a": body.findings_a,
+              "category_b": body.category_b, "one_liner_b": body.one_liner_b}
+
+    fields = {"situation": body.situation, "price": body.price, "change_21d_pct": body.change_21d_pct,
+              "off_high_63d_pct": body.off_high_63d_pct, "track_cases": body.track_cases,
+              "track_hits": body.track_hits, "asked": not body.carry, **ai}
+    row = db.query(PositionCall).filter(PositionCall.ticker == ticker, PositionCall.call_date == body.call_date).first()
+    if row:
+        for k, v in fields.items():
+            setattr(row, k, v)
+    else:
+        db.add(PositionCall(ticker=ticker, call_date=body.call_date, **fields))
+    db.commit()
+    return {"status": "saved", "ticker": ticker, "asked": not body.carry}
+
+
+@router.get("/position-call-latest")
+def position_call_latest(ticker: str, x_job_secret: str = "", db: Session = Depends(get_db)):
+    """What the nightly check needs to decide between asking the AI again and carrying forward."""
+    if x_job_secret != os.getenv("JOB_SECRET", ""):
+        raise HTTPException(status_code=401, detail="Invalid job secret.")
+    q = db.query(PositionCall).filter(PositionCall.ticker == ticker.upper())
+    latest = q.order_by(PositionCall.call_date.desc()).first()
+    asked = q.filter(PositionCall.asked == True).order_by(PositionCall.call_date.desc()).first()  # noqa: E712
+    return {
+        "latest": {"call_date": latest.call_date.isoformat(), "situation": latest.situation} if latest else None,
+        "last_asked": {"call_date": asked.call_date.isoformat(), "situation": asked.situation, "price": asked.price} if asked else None,
+    }
+
+
+@router.get("/admin/position-calls")
+def admin_position_calls(x_admin_secret: str = "", days: int = 7, db: Session = Depends(get_db)):
+    if x_admin_secret != os.getenv("ADMIN_SECRET", ""):
+        raise HTTPException(status_code=401, detail="Invalid admin secret.")
+    from datetime import timedelta
+    rows = db.query(PositionCall).filter(PositionCall.call_date >= date.today() - timedelta(days=days)) \
+        .order_by(PositionCall.call_date.desc(), PositionCall.ticker).all()
+    return {"calls": [_position_row(r) for r in rows]}
 
 
 @router.get("/health")
