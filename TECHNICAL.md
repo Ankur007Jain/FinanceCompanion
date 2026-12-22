@@ -247,7 +247,7 @@ Standard chatbot schema with token tracking per message (`input_tokens`, `output
 | GET | `/jobs/admin/analyzed-today` | Already-analyzed tickers today (used by nightly GHA workflow to skip) |
 
 ### Thinkalong read API (protected by THINKALONG_API_KEY)
-Read-only data for the thinkalong podcast app. Key sent as `Authorization: Bearer <key>` (never in the URL); the key must be 32+ characters, and with no key set every call is refused (503). GET only, 120 requests a minute.
+Data for the thinkalong podcast app. Key sent as `Authorization: Bearer <key>` (never in the URL); the key must be 32+ characters, and with no key set every call is refused (503). Everything is read-only GET except `/ask`; 120 requests a minute, 20 questions a minute.
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/thinkalong/market-summary?summary_date=` | One night's picture from the stored analyses: verdict counts, top movers, sector moves, important days, strongest convictions (no AI, no cost) |
@@ -255,6 +255,7 @@ Read-only data for the thinkalong podcast app. Key sent as `Authorization: Beare
 | GET | `/thinkalong/{ticker}/latest` | Newest full analysis; 404 if none stored |
 | GET | `/thinkalong/{ticker}/history?days=` | Past analyses, newest first (up to 365 days) |
 | GET | `/thinkalong/{ticker}/memory` | The running written memory for the ticker |
+| POST | `/thinkalong/ask` | `{question, ticker?}`: one question to the Ask assistant (Sonnet, with web search and the stored analysis). Saves nothing, sees no portfolio or chat history. Returns `answer`, `usage` (tokens, cache tokens, web searches) and `cost_usd` so thinkalong can count it against its own limit |
 
 The same market summary is also at `GET /analysis/market-summary?id_token=` for signed-in users (backend only so far; no screen yet).
 

@@ -7,7 +7,7 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- Read-only `/thinkalong/*` API (market summary, tickers, latest, history, memory) behind a single `THINKALONG_API_KEY` bearer key, for the thinkalong podcast app; and a computed nightly market summary at `/analysis/market-summary`
+- Read-only `/thinkalong/*` API (market summary, tickers, latest, history, memory) behind a single `THINKALONG_API_KEY` bearer key, for the thinkalong podcast app; a stateless `POST /thinkalong/ask` that returns token usage and cost, and a computed nightly market summary at `/analysis/market-summary`
 
 ### Fixed
 - Conviction-score inversion — 70+ conviction BUYs were underperforming 50-69 conviction BUYs in the weekly scorecard, because `conviction_score` was pure LLM narrative confidence and the intended objective anchor (`signal_convergence_score`) was also self-reported by the same model, so it couldn't act as an independent check. Now computed deterministically before the LLM runs (`scripts/compute_signal_convergence.py`) and blended into `conviction_score` via a fixed formula (`backend/services/conviction.py`); the LLM's original number is preserved in the new `conviction_score_raw` column (#100, #104)

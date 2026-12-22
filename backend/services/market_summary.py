@@ -50,8 +50,8 @@ def build_market_summary(db: Session, summary_date: date | None = None) -> dict 
         "analyzed_count": len(rows),
         "sp500_day_chg": _median([a.sp500_day_chg for a in rows if a.sp500_day_chg is not None]),
         "verdict_counts": verdicts,
-        "top_gainers": [_mover(a) for a in reversed(movers[-3:])],
-        "top_losers": [_mover(a) for a in movers[:3]],
+        "top_gainers": [_mover(a) for a in reversed(movers[-3:]) if a.day_change_pct > 0],
+        "top_losers": [_mover(a) for a in movers[:3] if a.day_change_pct < 0],
         "sector_moves": sorted(
             ({"sector_etf": etf, "day_chg": _median(v)} for etf, v in sectors.items()),
             key=lambda s: s["day_chg"] or 0,
