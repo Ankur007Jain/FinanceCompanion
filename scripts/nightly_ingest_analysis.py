@@ -168,7 +168,7 @@ def main(argv=None, tmp: str = "/tmp") -> int:
     t = args.ticker.upper()
     try:
         payload = build_payload(
-            t, date.today().isoformat(),
+            t, os.environ.get("RUN_DATE") or date.today().isoformat(),
             _load(f"{tmp}/summary_{t}.json"), _load(f"{tmp}/convergence_{t}.json"),
             _load(f"{tmp}/verdict_a_{t}.json"), _load(f"{tmp}/verdict_b_{t}.json", required=False),
             _load(f"{tmp}/split_reason_{t}.txt", required=False),

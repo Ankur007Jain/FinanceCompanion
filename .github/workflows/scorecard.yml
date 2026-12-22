@@ -101,3 +101,15 @@ jobs:
             pattern, and lessons built on them teach the model the wrong thing. Entry-position
             effects are system-wide (see Step 2), not per-ticker, so they don't belong in
             per-ticker memory either.
+
+      # Each scorecard covers the trailing 45 days, so the new one replaces last week's.
+      - name: Close earlier scorecards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          newest=$(gh issue list --label scorecard --state open --json number -q 'max_by(.number).number')
+          for n in $(gh issue list --label scorecard --state open --json number -q '.[].number'); do
+            if [ "$n" != "$newest" ]; then
+              gh issue close "$n" --reason "not planned" --comment "Superseded by #$newest (each scorecard covers the trailing 45 days)."
+            fi
+          done

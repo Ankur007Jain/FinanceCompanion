@@ -90,3 +90,13 @@ class TestWebSearchNumberRules:
         s = self._system()
         assert "Figures from different sources are not a time series" in s
         assert 'never call one "down from" or "up from" the other' in s
+
+    def test_stated_numbers_must_agree(self):
+        """#176: EVH D/E given as ~253% then 260.98% (the dossier value) in one conversation.
+        #179: BTC at $45,635 with a $1.33T market cap — 29M coins, past the 21M cap.
+        #135: (344 − 368.86) / 368.86 stated as ~10% instead of 6.7%."""
+        s = self._system()
+        assert "Quote a dossier figure exactly as written" in s
+        assert "market cap = price × shares (or coins) outstanding" in s and "21 million coins" in s
+        assert "include the one-line sum" in s
+        assert "If two numbers don't fit, one is wrong" in s

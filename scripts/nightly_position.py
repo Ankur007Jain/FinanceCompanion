@@ -248,7 +248,9 @@ def main(argv=None, tmp: str = "/tmp", today: date | None = None) -> int:
     ap.add_argument("ticker")
     args = ap.parse_args(argv)
     fn = check if args.command == "check" else save
-    return fn(args.ticker.upper(), tmp, today or date.today(), os.environ["BACKEND_URL"], os.environ["JOB_SECRET"])
+    run_date = os.environ.get("RUN_DATE")
+    today = today or (date.fromisoformat(run_date) if run_date else date.today())
+    return fn(args.ticker.upper(), tmp, today, os.environ["BACKEND_URL"], os.environ["JOB_SECRET"])
 
 
 if __name__ == "__main__":

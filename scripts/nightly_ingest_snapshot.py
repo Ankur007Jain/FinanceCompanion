@@ -7,7 +7,7 @@ import sys, json, subprocess, os
 from datetime import date
 
 ticker = sys.argv[1]
-today = str(date.today())
+today = os.environ.get("RUN_DATE") or str(date.today())
 backend = os.environ["BACKEND_URL"]
 secret = os.environ["JOB_SECRET"]
 

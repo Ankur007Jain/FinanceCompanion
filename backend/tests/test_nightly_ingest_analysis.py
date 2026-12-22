@@ -129,6 +129,15 @@ class TestMain:
         sent = post.call_args.args[0]
         assert (sent["verdict"], sent["verdict_agreement"], sent["split_reason"]) == ("WATCH", False, "Gemini flags earnings risk.")
 
+    def test_the_runs_date_wins_over_the_clock(self, tmp_path, monkeypatch):
+        """#177: a run that started 23:54 UTC stamped batches finishing after midnight with the next day."""
+        self._write(tmp_path)
+        monkeypatch.setenv("BACKEND_URL", "http://x"); monkeypatch.setenv("JOB_SECRET", "s")
+        monkeypatch.setenv("RUN_DATE", "2026-12-15")
+        with patch.object(nia, "post", return_value=(200, "{}")) as post:
+            assert nia.main(["NIAX"], tmp=str(tmp_path)) == 0
+        assert post.call_args.args[0]["analysis_date"] == "2026-12-15"
+
     def test_http_error_exits_1(self, tmp_path, monkeypatch):
         self._write(tmp_path)
         monkeypatch.setenv("BACKEND_URL", "http://x"); monkeypatch.setenv("JOB_SECRET", "s")
