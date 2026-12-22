@@ -44,6 +44,13 @@ try:
 except FileNotFoundError:
     findings = []
 
+try:
+    with open(f"/tmp/memory_{ticker}.txt") as f:
+        memory = f.read().strip()
+except FileNotFoundError:
+    memory = ""
+memory_block = f"Past lessons from this stock's own history (do not repeat a mistake they warn about):\n{memory}\n" if memory else ""
+
 found = "\n".join(f"- {x.get('text', '')} ({x.get('source', 'no source')})" for x in findings) or "- nothing found"
 headlines = "\n".join(f"- {h}" for h in d.get("news", [])[:8]) or "- none"
 choices = " or ".join(CATEGORIES[need["situation"]])
@@ -53,13 +60,13 @@ prompt = f"""You are an independent stock analyst. Return ONLY a JSON object.
 {need['question']}
 
 Facts:
-Price ${need['price']} | 1-month change {need['change_21d_pct']}% | {need['off_high_63d_pct']}% from 3-month high
+Price ${need['price']} | 1-month change {need['change_21d_pct']}% | 3-month change {need.get('change_63d_pct')}% | {need['off_high_63d_pct']}% from 3-month high
 Next earnings: {d.get('earnings_date') or 'Unknown'} | Analyst consensus: {d.get('analyst') or 'N/A'}
 Recent headlines:
 {headlines}
 Research found tonight (web search):
 {found}
-
+{memory_block}
 {ANSWER_RULES}
 
 Reply with exactly: {{"category": "{choices}", "one_liner": "..."}}"""

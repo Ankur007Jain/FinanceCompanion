@@ -699,7 +699,8 @@ _POSITION_CATEGORIES = {"RISING": {"LET_IT_RUN", "BOOK_SOME"}, "PULLBACK": {"ACC
 def _position_row(r: PositionCall) -> dict:
     return {
         "ticker": r.ticker, "call_date": r.call_date.isoformat(), "situation": r.situation, "price": r.price,
-        "change_21d_pct": r.change_21d_pct, "off_high_63d_pct": r.off_high_63d_pct,
+        "change_21d_pct": r.change_21d_pct, "change_63d_pct": r.change_63d_pct,
+        "off_high_63d_pct": r.off_high_63d_pct, "analyst_upside_pct": r.analyst_upside_pct,
         "track_cases": r.track_cases, "track_hits": r.track_hits, "asked": r.asked,
         "asked_date": r.asked_date.isoformat(), "asked_price": r.asked_price,
         "category_a": r.category_a, "one_liner_a": r.one_liner_a, "findings_a": json.loads(r.findings_a or "[]"),
@@ -739,7 +740,8 @@ def ingest_position_call(body: IngestPositionCallRequest, x_job_secret: str = ""
               "category_b": body.category_b, "one_liner_b": body.one_liner_b}
 
     fields = {"situation": body.situation, "price": body.price, "change_21d_pct": body.change_21d_pct,
-              "off_high_63d_pct": body.off_high_63d_pct, "track_cases": body.track_cases,
+              "change_63d_pct": body.change_63d_pct, "off_high_63d_pct": body.off_high_63d_pct,
+              "analyst_upside_pct": body.analyst_upside_pct, "track_cases": body.track_cases,
               "track_hits": body.track_hits, "asked": not body.carry, **ai}
     row = db.query(PositionCall).filter(PositionCall.ticker == ticker, PositionCall.call_date == body.call_date).first()
     if row:

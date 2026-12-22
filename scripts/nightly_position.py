@@ -5,10 +5,13 @@ Usage:
   python3 scripts/nightly_position.py save TICKER    # after Claude (+ Gemini) answered: POSTs the call
 Requires BACKEND_URL and JOB_SECRET in the environment.
 
-Only stocks in one of two situations get a call: RISING (up 15%+ in a month, above the
-200-day average) or PULLBACK (10%+ below the 3-month high, still above the 200-day average).
-The thresholds and the track-record definitions match the backtest the feature was designed
-on (130 tracked stocks, 2019-2026), so the odds shown to users are the ones that were measured.
+Only stocks in one of two situations get a call: RISING (up 15%+ in a month, or a slow climb
+of 25%+ over 3 months that hasn't pulled back, above the 200-day average) or PULLBACK (10%+
+below the 3-month high, still above the 200-day average). The thresholds and the track-record
+definitions match the backtest the feature was designed on (130 tracked stocks, 2019-2026):
+after either kind of run-up the stock fell 5%+ at some point in the next 3 months about 2 times
+in 3, yet was up ~11% on average 3 months later — so the AI is asked what is still ahead, not
+to call a top.
 """
 import argparse
 import json
@@ -19,6 +22,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 RISE_PCT, RISE_DAYS = 0.15, 21
+CLIMB_PCT, CLIMB_DAYS = 0.25, 63
 PULLBACK_PCT, HIGH_DAYS = 0.10, 63
 MA_DAYS = 200
 OUTCOME_DAYS, GIVE_BACK_PCT, SPACING = 63, 0.05, 21
@@ -31,8 +35,11 @@ CATEGORIES = {"RISING": ("LET_IT_RUN", "BOOK_SOME"), "PULLBACK": ("ACCUMULATE", 
 
 def masks(close: pd.Series) -> tuple[pd.Series, pd.Series]:
     above = close > close.rolling(MA_DAYS).mean()
-    rising = (close / close.shift(RISE_DAYS) - 1 >= RISE_PCT) & above
-    pullback = (close / close.rolling(HIGH_DAYS).max() - 1 <= -PULLBACK_PCT) & above & ~rising
+    dipped = close / close.rolling(HIGH_DAYS).max() - 1 <= -PULLBACK_PCT
+    month_run = close / close.shift(RISE_DAYS) - 1 >= RISE_PCT
+    slow_climb = (close / close.shift(CLIMB_DAYS) - 1 >= CLIMB_PCT) & ~dipped
+    rising = (month_run | slow_climb) & above
+    pullback = dipped & above & ~rising
     return rising, pullback
 
 
@@ -61,6 +68,7 @@ def situation(close: pd.Series) -> dict | None:
         "situation": name,
         "price": round(price, 2),
         "change_21d_pct": round((price / float(close.iloc[-1 - RISE_DAYS]) - 1) * 100, 1),
+        "change_63d_pct": round((price / float(close.iloc[-1 - CLIMB_DAYS]) - 1) * 100, 1),
         "off_high_63d_pct": round((price / float(close.iloc[-HIGH_DAYS:].max()) - 1) * 100, 1),
         "track_cases": cases,
         "track_hits": hits,
@@ -103,12 +111,23 @@ def should_ask(prev: dict, sit: dict, today: date) -> bool:
     return abs(sit["price"] / asked["price"] - 1) >= REASK_MOVE
 
 
+def analyst_line(upside_pct: float | None, count: int | None) -> str:
+    if upside_pct is None:
+        return ""
+    where = f"{abs(upside_pct):.0f}% {'above' if upside_pct >= 0 else 'below'} today's price"
+    who = f" ({count} analysts)" if count else ""
+    return f" The average analyst price target is {where}{who}; targets tend to follow the price, so weigh it lightly."
+
+
 def question(ticker: str, sit: dict) -> str:
     n, k, since = sit["track_cases"], sit["track_hits"], sit["track_since"]
+    analysts = analyst_line(sit.get("analyst_upside_pct"), sit.get("analyst_count"))
     if sit["situation"] == "RISING":
         record = f"After {n} similar runs since {since}, it gave back 5%+ within three months {k} times." if n else "No earlier runs like this to compare."
+        move = (f"up {sit['change_21d_pct']}% in the past month" if sit["change_21d_pct"] >= RISE_PCT * 100
+                else f"up {sit['change_63d_pct']}% over the past 3 months")
         return (
-            f"{ticker} is up {sit['change_21d_pct']}% in the past month and is in a long-term uptrend. {record}\n"
+            f"{ticker} is {move} and is in a long-term uptrend. {record}{analysts}\n"
             "Choose for someone who already owns it:\n"
             "- LET_IT_RUN: a specific catalyst is still ahead (launch, earnings, deal, approval) that the price "
             "does not already reflect, or business momentum is clearly accelerating.\n"
@@ -118,7 +137,7 @@ def question(ticker: str, sit: dict) -> str:
         )
     record = f"After {n} similar dips since {since}, it was higher three months later {k} times." if n else "No earlier dips like this to compare."
     return (
-        f"{ticker} is {abs(sit['off_high_63d_pct'])}% below its 3-month high but still above its 200-day average. {record}\n"
+        f"{ticker} is {abs(sit['off_high_63d_pct'])}% below its 3-month high but still above its 200-day average. {record}{analysts}\n"
         "Choose for someone deciding whether to add:\n"
         "- ACCUMULATE: the drop is market- or sector-wide, or an overreaction, and nothing found damages the business.\n"
         "- WAIT: company-specific bad news (guidance cut, lost customer, investigation, fundamental downgrade), "
@@ -157,7 +176,8 @@ def _load(path: str):
 
 
 def build_payload(ticker: str, today: str, need: dict, a: dict | None, b: dict | None) -> dict:
-    payload = {k: need[k] for k in ("situation", "price", "change_21d_pct", "off_high_63d_pct", "track_cases", "track_hits")}
+    payload = {k: need.get(k) for k in ("situation", "price", "change_21d_pct", "change_63d_pct", "off_high_63d_pct",
+                                         "analyst_upside_pct", "track_cases", "track_hits")}
     payload.update({"ticker": ticker, "call_date": today, "carry": not need["ask"]})
     if need["ask"]:
         if a is None:
@@ -190,6 +210,8 @@ def check(ticker: str, tmp: str, today: date, backend: str, secret: str) -> int:
         return 0
     r = requests.get(f"{backend}/jobs/position-call-latest", params={"ticker": ticker, "x_job_secret": secret}, timeout=30)
     r.raise_for_status()
+    summary = _load(f"{tmp}/summary_{ticker}.json") or {}
+    sit["analyst_upside_pct"], sit["analyst_count"] = summary.get("upside_pct"), summary.get("analyst_count")
     sit["ask"] = should_ask(r.json(), sit, today)
     sit["question"] = question(ticker, sit)
     with open(need_path, "w") as f:

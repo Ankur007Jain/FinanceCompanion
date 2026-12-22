@@ -465,7 +465,9 @@ class IngestPositionCallRequest(BaseModel):
     situation: str
     price: float
     change_21d_pct: Optional[float] = None
+    change_63d_pct: Optional[float] = None
     off_high_63d_pct: Optional[float] = None
+    analyst_upside_pct: Optional[float] = None
     track_cases: Optional[int] = None
     track_hits: Optional[int] = None
     carry: bool = False

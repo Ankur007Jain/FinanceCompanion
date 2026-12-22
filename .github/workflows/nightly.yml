@@ -402,7 +402,9 @@ jobs:
                where you use WebSearch. For RISING: what is still ahead (product launch, earnings,
                deal, approval, investor day) and whether the run already reflects it. For PULLBACK:
                why it fell — market or sector-wide, or company-specific news.
-            2. Answer the "question" in the need file. Write:
+            2. Answer the "question" in the need file. If /tmp/memory_TICKER.txt exists, weigh its
+               past lessons for this stock as in Step 3a (e.g. it ran past earlier "priced in" calls).
+               Write:
             ```bash
             cat > /tmp/position_a_TICKER.json << 'JSONEOF'
             {"category": "one of the two choices in the question",
