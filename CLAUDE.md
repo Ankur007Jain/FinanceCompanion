@@ -121,6 +121,7 @@ DATABASE_URL=sqlite:///./app.db
 FRONTEND_URL=http://localhost:3000
 JOB_SECRET=
 ADMIN_SECRET=
+THINKALONG_API_KEY=
 ```
 
 **Frontend (`.env.local`):**
