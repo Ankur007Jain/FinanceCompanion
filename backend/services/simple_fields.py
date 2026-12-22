@@ -10,7 +10,7 @@ from models import StockAnalysis
 
 logger = logging.getLogger(__name__)
 
-_HAIKU = "claude-haiku-4-5-20251001"
+_HAIKU = "claude-haiku-5-5"
 # Matches services/nightly_runner.py's _PRICING table — per million tokens.
 _HAIKU_PRICE_IN = 0.80
 _HAIKU_PRICE_OUT = 4.0
@@ -45,6 +45,7 @@ async def generate_simple_fields(analysis: StockAnalysis, db: Session) -> None:
         client = anthropic.AsyncAnthropic(api_key=api_key)
         resp = await client.messages.create(
             model=_HAIKU,
+            thinking={"type": "disabled"},
             max_tokens=1500,
             system=_SYSTEM,
             messages=[{"role": "user", "content": prompt}],

@@ -336,7 +336,7 @@ async def _generate_title(content: str) -> str:
         return content[:40]
     client = anthropic.AsyncAnthropic(api_key=api_key)
     resp = await client.messages.create(
-        model="claude-haiku-4-5-20251001", max_tokens=20,
+        model="claude-haiku-5-5", thinking={"type": "disabled"}, max_tokens=30,
         messages=[{"role": "user", "content": f"Give a 4-6 word title for this finance question: {content[:200]}"}],
     )
     return resp.content[0].text.strip().strip('"')

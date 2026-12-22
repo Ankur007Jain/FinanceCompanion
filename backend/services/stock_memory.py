@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from models import StockMemory
 
-_HAIKU = "claude-haiku-4-5-20251001"
+_HAIKU = "claude-haiku-5-5"
 _MAX_CHARS = 1200
 
 
@@ -85,7 +85,7 @@ async def update_memory_from_report(ticker: str, report_content: str, db: Sessio
     try:
         client = anthropic.AsyncAnthropic(api_key=api_key)
         resp = await client.messages.create(
-            model=_HAIKU, max_tokens=500,
+            model=_HAIKU, thinking={"type": "disabled"}, max_tokens=500,
             messages=[{"role": "user", "content": prompt}],
         )
         result = resp.content[0].text.strip()
@@ -137,7 +137,7 @@ async def maybe_update_stock_memory(
     try:
         client = anthropic.AsyncAnthropic(api_key=api_key)
         resp = await client.messages.create(
-            model=_HAIKU, max_tokens=400,
+            model=_HAIKU, thinking={"type": "disabled"}, max_tokens=400,
             messages=[{"role": "user", "content": prompt}],
         )
         result = resp.content[0].text.strip()

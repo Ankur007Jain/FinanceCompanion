@@ -15,8 +15,8 @@ Keep responses short and direct. Never auto-push to git.
 | Frontend | Next.js (App Router), NextAuth v5, Tailwind CSS, TypeScript |
 | Backend | FastAPI + Uvicorn, SQLAlchemy, Pydantic |
 | Database | SQLite locally, PostgreSQL on Railway |
-| AI — chat | `claude-sonnet-4-6` (chatbot, verdict agent, ripple agent) |
-| AI — background | `claude-haiku-4-5-20251001` (news summary, stock memory update, title gen) |
+| AI — chat | `claude-sonnet-5-6` (chatbot, verdict agent, ripple agent) |
+| AI — background | `claude-haiku-5-5` (news summary, stock memory update, title gen) |
 | Market Data | yfinance (primary) + Finnhub (secondary, cross-validation) |
 | Technical Indicators | pandas-ta (computed from yfinance price data) |
 | Web Search (chatbot) | Anthropic native web_search tool (server-side, billed) |

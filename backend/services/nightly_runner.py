@@ -35,7 +35,11 @@ logger = logging.getLogger(__name__)
 # understated Haiku cost by 20% in every nightly cost_usd figure), and (2) cache_write
 # tokens were tracked in the returned tuple but never actually priced into `cost` at
 # all - every cache write this app has ever paid for was invisible to cost_usd.
+# Dec 2026: moved to claude-sonnet-5-6 ($2/$10) and claude-haiku-5-5 ($0.10/$0.50, prompts <=100K tokens;
+# $0.50/$2.50 above). Older IDs stay so rows/usages recorded under them still price correctly.
 _PRICING = {
+    "claude-sonnet-5-6":         {"in": 2.0,  "out": 10.0, "cache_read": 0.20, "cache_write": 2.50},
+    "claude-haiku-5-5":          {"in": 0.10, "out": 0.50, "cache_read": 0.01, "cache_write": 0.125},
     "claude-sonnet-5":           {"in": 2.0,  "out": 10.0, "cache_read": 0.20, "cache_write": 2.50},
     "claude-sonnet-4-6":         {"in": 3.0,  "out": 15.0, "cache_read": 0.30, "cache_write": 3.75},
     "claude-haiku-4-5-20251001": {"in": 1.0,  "out": 5.0,  "cache_read": 0.10, "cache_write": 1.25},
@@ -47,7 +51,7 @@ def _sum_usages(usages: list[dict]) -> tuple[int, int, int, int, float]:
     tin = tout = tcr = tcw = 0
     cost = 0.0
     for u in usages:
-        p = _PRICING.get(u.get("model", "claude-sonnet-5"), _PRICING["claude-sonnet-5"])
+        p = _PRICING.get(u.get("model", "claude-sonnet-5-6"), _PRICING["claude-sonnet-5-6"])
         inp = u.get("input_tokens", 0) or 0
         out = u.get("output_tokens", 0) or 0
         cr  = u.get("cache_read", 0) or 0
@@ -275,7 +279,7 @@ async def _analyze_single_ticker(ticker: str, is_leveraged: bool, sector: str, c
         ripple = "Ripple analysis unavailable."
         # Ripple Agent is Haiku-only (see ripple_agent.py) — this fallback previously
         # said "claude-sonnet-4-6", which was never the actual model.
-        ripple_usage = {"input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_write": 0, "model": "claude-haiku-4-5-20251001"}
+        ripple_usage = {"input_tokens": 0, "output_tokens": 0, "cache_read": 0, "cache_write": 0, "model": "claude-haiku-5-5"}
 
     logger.info(f"[{ticker}] Running Verdict agent...")
     try:

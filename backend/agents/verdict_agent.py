@@ -14,7 +14,7 @@ from agents.analyst_agent import AnalystData
 
 # Sonnet 5 intro pricing runs through Aug 31, 2026 ($2/$10 per MTok in/out vs 4.6's
 # $3/$15) — cheaper and newer, same swap already made for live chat in model_router.py.
-_SONNET = "claude-sonnet-5"
+_SONNET = "claude-sonnet-5-6"
 
 _SYSTEM = """You are FinanceCompanion's advisor — and behind the scenes, an institutional investment committee.
 

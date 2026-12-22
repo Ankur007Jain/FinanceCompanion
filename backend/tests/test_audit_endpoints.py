@@ -76,7 +76,7 @@ class TestDataQuality:
 
 
 class TestChatQualitySample:
-    def _seed_message(self, db, ticker, role, content, model_used="claude-sonnet-5"):
+    def _seed_message(self, db, ticker, role, content, model_used="claude-sonnet-5-6"):
         conv = Conversation(user_email="chat@example.com", ticker=ticker)
         db.add(conv)
         db.commit()
@@ -101,7 +101,7 @@ class TestChatQualitySample:
         row = next(m for m in body["messages"] if m["content"] == "NVDA's RSI is 62.")
         assert row["ticker"] == "CQTA"
         assert row["role"] == "assistant"
-        assert row["model_used"] == "claude-sonnet-5"
+        assert row["model_used"] == "claude-sonnet-5-6"
         # Privacy: this is a quality-review sample, never a per-user audit — no user
         # identifier should ever appear in the response.
         assert "user_email" not in row

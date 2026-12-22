@@ -5,7 +5,7 @@ Uses Haiku (fast, cheap) — the task is pattern-matching, not deep reasoning.
 import os
 import anthropic
 
-_HAIKU = "claude-haiku-4-5-20251001"
+_HAIKU = "claude-haiku-5-5"
 
 _SYSTEM = """You are explaining to a busy professional — not a finance expert — how today's broader news
 might indirectly affect a specific stock they own or are watching.
@@ -41,7 +41,7 @@ async def analyze_ripple(ticker: str, news_summary: str, sector: str = "") -> tu
         f"that could impact {ticker}. If none, say so."
     )
     resp = await client.messages.create(
-        model=_HAIKU, max_tokens=300,
+        model=_HAIKU, thinking={"type": "disabled"}, max_tokens=300,
         system=_SYSTEM,
         messages=[{"role": "user", "content": prompt}],
     )

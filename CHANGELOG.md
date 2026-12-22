@@ -6,6 +6,9 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Claude models moved to the latest: Sonnet 5 → `claude-sonnet-5-6` (chat, verdict agent, analysis report, all `claude-code-action` workflows) and Haiku 4.5 → `claude-haiku-5-5`. Haiku 5.5 thinks by default and bills thinking against `max_tokens`, so every Haiku call now sends `thinking: {"type": "disabled"}`; chat title cap 20 → 30 for the new tokenizer. Nightly cost table adds the new IDs (Sonnet 5.6 $2/$10, Haiku 5.5 $0.10/$0.50 per MTok) and keeps the old ones for historical rows. Gemini cross-check (`gemini-2.5-flash`) is unchanged, pending a decision.
+
 ### Fixed
 - Conviction-score inversion — 70+ conviction BUYs were underperforming 50-69 conviction BUYs in the weekly scorecard, because `conviction_score` was pure LLM narrative confidence and the intended objective anchor (`signal_convergence_score`) was also self-reported by the same model, so it couldn't act as an independent check. Now computed deterministically before the LLM runs (`scripts/compute_signal_convergence.py`) and blended into `conviction_score` via a fixed formula (`backend/services/conviction.py`); the LLM's original number is preserved in the new `conviction_score_raw` column (#100, #104)
 - Sustained `rsi` NULL rate (78-93% of nightly analyses since 2026-07-23) — `yfinance` was pinned dozens of releases behind current, and Yahoo's tightened bot detection made `history()` silently return empty. Upgraded `yfinance` 0.2.51 → 1.5.2, which also required fixing two shape changes it exposed: `news_agent.py` (news items now nest under `content`) and `event_agent.py` (`calendar` is now a dict, not a DataFrame) (#99, #105)

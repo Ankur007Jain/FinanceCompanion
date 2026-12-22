@@ -121,7 +121,7 @@ jobs:
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
         with:
           mode: agent
-          model: claude-sonnet-5
+          model: claude-sonnet-5-6
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           allowed_tools: "Bash,Edit,Read,Write,Glob,Grep,LS"
           direct_prompt: |
