@@ -113,7 +113,9 @@ jobs:
         run: pip install -r scripts/requirements-nightly.txt   # pinned — see the file header
 
       - name: Analyze batch
-        uses: anthropics/claude-code-action@beta
+        # v1, not beta: beta's agent mode hard-codes WebSearch/WebFetch as disallowed, overriding
+        # allowed_tools, so Step 4b's research got "No such tool available: WebSearch" (2026-12-22).
+        uses: anthropics/claude-code-action@v1
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
@@ -123,12 +125,10 @@ jobs:
           RUN_DATE: ${{ needs.split.outputs.run_date }}
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
         with:
-          mode: agent
-          model: claude-sonnet-5-6
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          allowed_tools: "Bash,Edit,Read,Write,Glob,Grep,LS,WebSearch"
-          direct_prompt: |
-            You are FinanceCompanion's nightly stock analysis agent. Today is $(date +%Y-%m-%d).
+          claude_args: --model claude-sonnet-5-6 --allowedTools "Bash,Edit,Read,Write,Glob,Grep,LS,WebSearch"
+          prompt: |
+            You are FinanceCompanion's nightly stock analysis agent. Today is ${{ needs.split.outputs.run_date }}.
 
             ## Your assigned tickers (analyze ALL of these — no skipping)
 

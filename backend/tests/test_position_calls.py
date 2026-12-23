@@ -267,8 +267,11 @@ class TestNightlyWiring:
     workflow = (REPO / ".github" / "workflows" / "nightly.yml").read_text()
 
     def test_agent_can_search_the_web(self):
-        tools = re.search(r'allowed_tools: "([^"]+)"', self.workflow).group(1).split(",")
-        assert "WebSearch" in tools
+        """claude-code-action@beta's agent mode always disallows WebSearch, whatever allowed_tools
+        says (every batch on 2026-12-22 got "No such tool available"); v1 honours --allowedTools."""
+        assert "anthropics/claude-code-action@v1" in self.workflow
+        tools = re.search(r'--allowedTools "([^"]+)"', self.workflow).group(1).split(",")
+        assert "WebSearch" in tools and "--disallowedTools" not in self.workflow
 
     def test_every_batch_gets_the_runs_single_date(self):
         assert "RUN_DATE: ${{ needs.split.outputs.run_date }}" in self.workflow
