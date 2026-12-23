@@ -91,6 +91,8 @@ jobs:
     if: needs.split.outputs.has_work == 'true'
     runs-on: ubuntu-latest
     environment: Production
+    permissions:
+      contents: read   # the agent only calls our backend; it never writes to the repo
     strategy:
       matrix:
         batch: ${{ fromJson(needs.split.outputs.batches) }}
@@ -126,6 +128,9 @@ jobs:
           ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # The job's own read-only token instead of v1's OIDC exchange for the Claude app token,
+          # which refuses to run unless this file matches main (so a branch could never be tested).
+          github_token: ${{ github.token }}
           claude_args: --model claude-sonnet-5-6 --allowedTools "Bash,Edit,Read,Write,Glob,Grep,LS,WebSearch"
           prompt: |
             You are FinanceCompanion's nightly stock analysis agent. Today is ${{ needs.split.outputs.run_date }}.
